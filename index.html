@@ -599,15 +599,13 @@ const renderHero=anim=>{const n=HERO.length,a=HERO[hi],nx=HERO[(hi+1)%n],pv=HERO
   document.getElementById('mA').setAttribute('aria-label','Ver '+nx[1]);document.getElementById('mB').setAttribute('aria-label','Ver '+pv[1]);
   document.getElementById('cap').innerHTML=`<b>${esc(a[1])}</b>${esc(a[2])}<em>$ ${esc(a[3])}</em><span class="marks">${HERO.map((h,k)=>`<button type="button" data-k="${k}" aria-label="Ver ${esc(h[1])}" aria-current="${k===hi}"></button>`).join('')}</span><a class="order" target="_blank" rel="noopener" href="${esc(waUrl('Hola, Altamar. Quiero pedir: '+a[1]+'.'))}"><svg aria-hidden="true"><use href="#i-wa"/></svg>Pedir este plato</a>`;
   if(anim){mainEl.classList.remove('swap');void mainEl.offsetWidth;mainEl.classList.add('swap')}};
-const step=d=>{hi=(hi+d+HERO.length)%HERO.length;renderHero(true);restart()};
-/* cambio automático cada 3 s; se detiene con el cursor encima, fuera de pantalla, con la pestaña oculta o con movimiento reducido */
+const step=d=>{hi=(hi+d+HERO.length)%HERO.length;renderHero(!still);restart()};
+/* cambio automático cada 3 s; solo se detiene cuando la portada no se ve o la pestaña está oculta */
 const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
-let timer=null,heroOn=true,hover=false;
-const restart=()=>{clearInterval(timer);timer=null;if(!still&&heroOn&&!hover&&!document.hidden)timer=setInterval(()=>{hi=(hi+1)%HERO.length;renderHero(true)},3000)};
+let timer=null,heroOn=true;
+const restart=()=>{clearInterval(timer);timer=null;if(heroOn&&!document.hidden)timer=setInterval(()=>{hi=(hi+1)%HERO.length;renderHero(!still)},3000)};
 const heroEl=document.getElementById('inicio');
 new IntersectionObserver(es=>{heroOn=es[0].isIntersecting;restart()}).observe(heroEl);
-document.getElementById('stage').addEventListener('mouseenter',()=>{hover=true;restart()});
-document.getElementById('stage').addEventListener('mouseleave',()=>{hover=false;restart()});
 document.addEventListener('visibilitychange',restart);
 document.getElementById('cap').addEventListener('click',e=>{const b=e.target.closest('[data-k]');if(b){hi=+b.dataset.k;renderHero(true);restart()}});
 document.getElementById('mA').addEventListener('click',()=>step(1));
