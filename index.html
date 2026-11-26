@@ -102,8 +102,18 @@ h2 .s,.hl .s{font-style:normal;font-size:.38em;letter-spacing:0;font-weight:400}
 .main::before,.main::after{pointer-events:none}
 .main::before{content:"";position:absolute;inset:-6.5%;border-radius:50%;border:1px solid rgba(214,224,242,.42)}
 .main::after{content:"";position:absolute;inset:-13%;border-radius:50%;border:1px dashed rgba(214,224,242,.14)}
-.main.swap .disc img{animation:spin .9s var(--ease)}
-@keyframes spin{from{opacity:0;rotate:-28deg;scale:.92}to{opacity:1;rotate:0deg;scale:1}}
+.main .disc img{position:absolute;inset:0;transition:opacity 1.1s var(--ease),transform 1.5s var(--ease),filter 1.1s var(--ease)}
+.main .disc img.out{opacity:0;transform:rotate(16deg) scale(.92);filter:blur(6px)}
+.main .disc img.pre{opacity:0;transform:rotate(-22deg) scale(1.1);filter:blur(6px);transition:none}
+.main .disc img.on{z-index:2}
+.main::before{transition:transform 1.5s var(--ease)}
+.main.turn::before{transform:rotate(30deg) scale(1.03)}
+.mini .disc img{transition:opacity .7s var(--ease),scale 1s var(--ease)}
+.mini .disc img.dim{opacity:0}
+.cap .cw{display:block;transition:opacity .45s var(--ease),transform .45s var(--ease)}
+.cap .cw.dim{opacity:0;transform:translateY(10px)}
+.still .main .disc img.out,.still .main .disc img.pre{transform:none;filter:none}
+.still .cap .cw.dim{transform:none}
 .mini{border:0;padding:0;background:none;cursor:pointer}
 .mini .disc{box-shadow:0 0 0 6px rgba(214,224,242,.12),0 30px 60px -20px rgba(0,0,0,.8)}
 .mini:hover .disc img{scale:1.06}
@@ -312,7 +322,8 @@ footer b{font:500 20px var(--serif);color:var(--ice)}
   .mbar a:first-child{background:var(--rose);color:#fff}
   .mbar svg{width:19px;height:19px}
 }
-@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}}
+@media(prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important;scroll-behavior:auto!important}
+  .main .disc img,.mini .disc img,.cap .cw{transition:opacity .9s ease!important}}
 </style>
 </head>
 <body>
@@ -368,7 +379,7 @@ footer b{font:500 20px var(--serif);color:var(--ice)}
     <svg class="dots" viewBox="0 0 100 100" preserveAspectRatio="none" aria-hidden="true"><path d="M83 38 Q88 30 93 31"/><path d="M63 74 Q60 84 57 90"/></svg>
     <button class="plate mini mA pop" style="--dl:.9s" id="mA"><span class="disc"><img alt="" id="mAi"></span></button>
     <button class="plate mini mB pop" style="--dl:1s" id="mB"><span class="disc"><img alt="" id="mBi"></span></button>
-    <div class="plate main pop" id="main" style="--dl:.3s"><div class="disc"><img id="mainI" alt="" fetchpriority="high"></div></div>
+    <div class="plate main pop" id="main" style="--dl:.3s"><div class="disc"><img id="mainI" class="on" alt="" fetchpriority="high"><img id="mainJ" class="pre" alt="" aria-hidden="true"></div></div>
   </div>
   <p class="cap rise" style="--dl:.8s" id="cap" aria-live="polite"></p>
   <div class="hero-foot rise" style="--dl:.7s">
@@ -593,17 +604,27 @@ document.querySelectorAll('[data-waves]').forEach(w=>waveObs.observe(w));
 const HERO=[['camarones','Camarones apanados','250 gr, con arroz, patacón y ensalada.','54.000','50% 50%'],['arroz','Arroz Altamar','Para compartir: camarones, mariscos y calamar, con patacón y ensalada.','88.000','50% 50%'],['trucha','Trucha mariposa','400 gr a la plancha o al ajillo, con patacón, arroz y ensalada.','45.000','50% 50%'],['cazuela','Cazuela de mariscos','300 gr de mariscos, con patacón, arroz y ensalada.','70.000','50% 50%']];
 HERO.forEach(h=>{const im=new Image();im.src=src(h[0])});
 let hi=0;const mainEl=document.getElementById('main');
-const setImg=(id,h)=>{const im=document.getElementById(id);im.src=src(h[0]);im.style.objectPosition=h[4];im.alt=h[1]};
+const still=matchMedia('(prefers-reduced-motion: reduce)').matches;document.documentElement.classList.toggle('still',still);
+const setImg=(im,h)=>{im.src=src(h[0]);im.style.objectPosition=h[4];im.alt=h[1]};
+const ready=im=>im.decode?im.decode().catch(()=>{}):Promise.resolve();
+const layers=[document.getElementById('mainI'),document.getElementById('mainJ')];let front=0,turn=false;
+/* fundido cruzado: la foto nueva entra girando suave mientras la anterior se desvanece */
+const swapMain=(h,anim)=>{const cur=layers[front],nxt=layers[1-front];
+  if(!anim){setImg(cur,h);return}
+  nxt.className='pre';setImg(nxt,h);
+  ready(nxt).then(()=>{void nxt.offsetWidth;requestAnimationFrame(()=>{nxt.className='on';nxt.removeAttribute('aria-hidden');cur.className='out';cur.setAttribute('aria-hidden','true');front=1-front;turn=!turn;mainEl.classList.toggle('turn',turn)})})};
+const swapMini=(id,h,anim)=>{const im=document.getElementById(id);if(!anim){setImg(im,h);return}
+  im.classList.add('dim');setTimeout(()=>{setImg(im,h);ready(im).then(()=>im.classList.remove('dim'))},450)};
 const renderHero=anim=>{const n=HERO.length,a=HERO[hi],nx=HERO[(hi+1)%n],pv=HERO[(hi+n-1)%n];
-  setImg('mainI',a);setImg('mAi',nx);setImg('mBi',pv);
+  swapMain(a,anim);swapMini('mAi',nx,anim);swapMini('mBi',pv,anim);
   document.getElementById('mA').setAttribute('aria-label','Ver '+nx[1]);document.getElementById('mB').setAttribute('aria-label','Ver '+pv[1]);
-  document.getElementById('cap').innerHTML=`<b>${esc(a[1])}</b>${esc(a[2])}<em>$ ${esc(a[3])}</em><span class="marks">${HERO.map((h,k)=>`<button type="button" data-k="${k}" aria-label="Ver ${esc(h[1])}" aria-current="${k===hi}"></button>`).join('')}</span><a class="order" target="_blank" rel="noopener" href="${esc(waUrl('Hola, Altamar. Quiero pedir: '+a[1]+'.'))}"><svg aria-hidden="true"><use href="#i-wa"/></svg>Pedir este plato</a>`;
-  if(anim){mainEl.classList.remove('swap');void mainEl.offsetWidth;mainEl.classList.add('swap')}};
-const step=d=>{hi=(hi+d+HERO.length)%HERO.length;renderHero(!still);restart()};
+  const capHTML=`<b>${esc(a[1])}</b>${esc(a[2])}<em>$ ${esc(a[3])}</em><span class="marks">${HERO.map((h,k)=>`<button type="button" data-k="${k}" aria-label="Ver ${esc(h[1])}" aria-current="${k===hi}"></button>`).join('')}</span><a class="order" target="_blank" rel="noopener" href="${esc(waUrl('Hola, Altamar. Quiero pedir: '+a[1]+'.'))}"><svg aria-hidden="true"><use href="#i-wa"/></svg>Pedir este plato</a>`;const capEl=document.getElementById('cap');
+  if(!anim){capEl.innerHTML=`<span class="cw">${capHTML}</span>`}else{const cw=capEl.querySelector('.cw');cw.classList.add('dim');setTimeout(()=>{cw.innerHTML=capHTML;requestAnimationFrame(()=>cw.classList.remove('dim'))},450)}
+};
+const step=d=>{hi=(hi+d+HERO.length)%HERO.length;renderHero(true);restart()};
 /* cambio automático cada 3 s; solo se detiene cuando la portada no se ve o la pestaña está oculta */
-const still=matchMedia('(prefers-reduced-motion: reduce)').matches;
 let timer=null,heroOn=true;
-const restart=()=>{clearInterval(timer);timer=null;if(heroOn&&!document.hidden)timer=setInterval(()=>{hi=(hi+1)%HERO.length;renderHero(!still)},3000)};
+const restart=()=>{clearInterval(timer);timer=null;if(heroOn&&!document.hidden)timer=setInterval(()=>{hi=(hi+1)%HERO.length;renderHero(true)},3000)};
 const heroEl=document.getElementById('inicio');
 new IntersectionObserver(es=>{heroOn=es[0].isIntersecting;restart()}).observe(heroEl);
 document.addEventListener('visibilitychange',restart);
